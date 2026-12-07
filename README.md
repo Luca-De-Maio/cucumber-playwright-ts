@@ -1,70 +1,63 @@
 # cucumber-playwright-ts
 
-This project is a test automation framework that uses Cucumber.js and Playwright in TypeScript.
+BDD test automation framework in **TypeScript** that drives **Playwright** from **Cucumber.js** (Gherkin feature
+files), with per-scenario tracing, video, screenshots, logging and an HTML report, run in GitHub Actions.
 
-## Getting Started
+The sample scenario logs into the public demo banking app
+[zero.webappsecurity.com](http://zero.webappsecurity.com/) and checks that the transfer-funds page opens.
 
-These instructions will get you a copy of the project up and running on your local machine for development and testing purposes.
+## Structure
 
-### Prerequisites
+```
+src/
+  test/
+    features/        Gherkin feature files (login.feature)
+    steps/           step definitions (loginSteps.ts)
+    pages/           page objects (AbstractPage, LoginPage)
+    hooks/           Cucumber hooks and the shared page fixture
+  helper/
+    browsers/        browser launcher: chromium / firefox / webkit
+    env/             .env.<ENV> files and the loader
+    auth/            saved storage states for authenticated scenarios
+    factories/       PageFactory that builds page objects for the current page
+    wrapper/         Playwright action wrappers and assertion helpers
+    report/          report folder setup and the HTML report generator
+    util/            winston logger options, test data
+cucumber.json        Cucumber profile: features, steps, ts-node, report formats
+```
 
-- Node.js
-- npm
-- typescript
+## How it works
 
-### Installing
+- **Environments:** `npm test` sets `ENV=prod`; `getEnv()` loads `src/helper/env/.env.<ENV>` (`prod` or `staging`).
+- **Browser selection:** `browserManager.ts` launches Chromium by default, or Firefox/WebKit via the
+  `BROWSER` npm config value.
+- **Hooks:** each scenario gets a fresh browser context with video recording and Playwright tracing (screenshots,
+  snapshots, sources). Scenarios tagged `@auth` start from a saved `storageState` instead of logging in through
+  the UI. A trace zip is saved per scenario, and a screenshot is taken for passing scenarios.
+- **Page objects:** steps get page objects from a `PageFactory` bound to the scenario's page.
+- **Logging:** a winston logger per scenario.
+- **Reporting:** `pretest` prepares `test-results/`; Cucumber writes HTML and JSON reports; `posttest` turns the
+  JSON into a `multiple-cucumber-html-reporter` report under `test-results/reports/`. Failed scenarios are
+  written to `@rerun.txt`.
 
-1. Clone the repository:
-    git clone https://github.com/Luca-De-Maio/cucumber-playwright-ts.git
+## Running
 
-2. Navigate to the project directory
+Requires Node.js 18+.
 
-3. Install the dependencies:
+```bash
+npm ci
+npx playwright install --with-deps
+npm test
+```
 
-### Node.js
+## CI
 
-Download and install Node.js from the official website. Alternatively, you can use a version manager like nvm for Unix-based systems or nvm-windows for Windows.
+`.github/workflows/playwright.yml` installs dependencies and browsers, runs `npm test` on pushes and pull
+requests to `main`/`master`, and uploads `test-results/` (reports, traces, videos) as an artifact.
 
-### Set up TypeScript
+## Built with
 
-TypeScript is used for type-checking and should be installed globally (if not already installed):
-
-    npm install -g typescript
-
-Run the following command to install the necessary dependencies:
-
-    npm install
-
-### Running Tests
-To run the tests, execute the following command:
-
-        npm test
-
-## Built With
-
-- [@cucumber/cucumber](https://github.com/cucumber/cucumber-js) - The Cucumber framework used
-- [@playwright/test](https://github.com/microsoft/playwright) - The Playwright library used
-- [TypeScript](https://www.typescriptlang.org/) - The language used
-
-# GitHub Actions Artifacts
-
-## Overview
-
-In our continuous integration (CI) pipeline, we use GitHub Actions as the automation tool to run tests and other workflows. After these workflows are executed, we often have files that are generated as a result of these processes, such as test reports, binaries, logs, or any kind of output files. These are what we refer to as "artifacts."
-
-## Artifacts in Our Workflow
-
-In our GitHub Actions workflow, after the Playwright tests are executed, we generate a report which is then uploaded as an artifact. This allows anyone reviewing the action runs to download and inspect the report even if they don't have access to the runtime environment of the actions.
-
-### Uploading Artifacts
-
-The step in our workflow that handles uploading artifacts looks like this:
-
-```yaml
-- uses: actions/upload-artifact@v3
-  if: always()
-  with:
-    name: playwright-report
-    path: playwright-report/
-    retention-days: 30
-
+- [@cucumber/cucumber](https://github.com/cucumber/cucumber-js)
+- [@playwright/test](https://github.com/microsoft/playwright)
+- [TypeScript](https://www.typescriptlang.org/) via ts-node
+- winston, multiple-cucumber-html-reporter, dotenv, cross-env
